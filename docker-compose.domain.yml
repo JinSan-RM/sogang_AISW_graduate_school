@@ -1,5 +1,11 @@
 # Add after the production and IP overlays. Preserve the existing IP TLS endpoint.
 services:
+  notification-worker:
+    networks:
+      default: {}
+      fcm_egress:
+        gw_priority: 1
+
   nginx:
     environment:
       PUBLIC_HOST: ${PUBLIC_HOST:?Run production-domain.sh Configure first}
@@ -17,3 +23,12 @@ services:
           certbot renew --quiet --webroot --webroot-path /var/www/certbot;
           sleep 43200 & wait $$!;
         done
+
+networks:
+  fcm_egress:
+    driver: bridge
+    driver_opts:
+      com.docker.network.bridge.name: aisw-fcm0
+    ipam:
+      config:
+        - subnet: 172.30.252.0/28

@@ -4,7 +4,11 @@ import { runInNewContext } from "node:vm";
 import test from "node:test";
 import ts from "typescript";
 import { adminPushRecipientId, adminPushRecipientPath, adminSectionFromPath, adminSectionPath, resolveAdminSection } from "../utils/adminNavigation";
-import { appendPushPolicyRecipient, createPushRequestId, pushPolicyInput, manualPushDraftKey, prepareManualPush, preparePushDateRange, pushRecipientLabel, pushStatusLabel } from "../utils/adminPush";
+import {
+  appendPushPolicyRecipient, createPushRequestId, groupPushDeviceResults, manualPushDraftKey, prepareManualPush,
+  preparePushDateRange, pushDispatchReasonLabel, pushHistoryBreakdown, pushPolicyInput, pushReasonLabel,
+  pushRecipientIssue, pushRecipientLabel, pushStatusLabel,
+} from "../utils/adminPush";
 
 test("the app-push sidebar links to the web admin route", () => {
   assert.equal(adminSectionPath("appPush"), "/admin/app-push");
@@ -74,8 +78,51 @@ test("anonymous suggestion result history hides recipient identity", () => {
 
 test("delivery status avoids reporting a provider ticket as device receipt", () => {
   assert.equal(pushStatusLabel("sent"), "Expo 접수");
+  assert.equal(pushStatusLabel("accepted"), "FCM 접수");
   assert.equal(pushStatusLabel("delivered"), "푸시 서비스 전달");
+  assert.equal(pushStatusLabel("partial"), "결과 혼재");
+  assert.equal(pushStatusLabel("pending"), "처리 중");
   assert.equal(pushStatusLabel("unknown"), "결과 미확인");
+});
+
+test("no target is shown only when a skipped dispatch had no recipients", () => {
+  assert.equal(pushDispatchReasonLabel("no_recipients", 0), "발송 대상 없음");
+  assert.equal(pushDispatchReasonLabel("no_recipients", 6), null);
+  assert.equal(pushDispatchReasonLabel("provider_disabled", 2), "서버에서 해당 푸시 발송이 꺼져 있음");
+  assert.equal(pushReasonLabel("opted_out"), "회원이 해당 알림을 꺼 둠");
+  assert.equal(pushReasonLabel("provider_setup_required"), "서버의 푸시 서비스 설정 확인 필요");
+});
+
+test("identical device failures group together without absorbing accepted or separately checked devices", () => {
+  const failed = {
+    platform: "android", provider: "fcm", status: "failed", error_code: "device_not_registered", checked_at: null,
+  } as const;
+  const accepted = { ...failed, status: "accepted", error_code: null };
+  const checked = { ...failed, checked_at: "2026-12-10T01:47:40Z" };
+  assert.deepEqual(groupPushDeviceResults([failed, failed, accepted, checked]), [
+    { ...failed, count: 2 }, { ...accepted, count: 1 }, { ...checked, count: 1 },
+  ]);
+});
+
+test("the result breakdown separates FCM acceptance from delivery and accounts for removed recipients", () => {
+  const breakdown = pushHistoryBreakdown({
+    recipients: 7, delivered: 0, accepted: 1, partial: 1, failed: 2, skipped: 2, pending: 0, unknown: 0, removed: 1,
+  });
+  assert.deepEqual(breakdown, [
+    { status: "delivered", label: "서비스 전달", count: 0 },
+    { status: "accepted", label: "FCM 접수", count: 1 },
+    { status: "partial", label: "결과 혼재", count: 1 },
+    { status: "failed", label: "실패", count: 2 },
+    { status: "skipped", label: "미발송", count: 2 },
+    { status: "removed", label: "삭제된 계정", count: 1 },
+  ]);
+});
+
+test("a partial result gives the operator a device cause before the row is expanded", () => {
+  const failures = [{ error_code: "device_not_registered" }, { error_code: "device_not_registered" }, { error_code: null }];
+  assert.equal(pushRecipientIssue(null, failures), "기기 등록 정보가 유효하지 않음");
+  assert.equal(pushRecipientIssue("no_device", failures), "등록된 푸시 기기 없음");
+  assert.equal(pushRecipientIssue(null, [{ error_code: null }]), null);
 });
 
 function executeHandler(file: string, name: string, context: Record<string, unknown>) {
@@ -94,6 +141,20 @@ function executeHandler(file: string, name: string, context: Record<string, unkn
   const code = ts.transpileModule(`(${handler.getText(source)})()`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
   return runInNewContext(code, context);
 }
+
+test("refreshing a dispatch detail then invalidates matching history lists", async () => {
+  const operations: unknown[] = [];
+  await executeHandler("components/admin/AdminPushHistory.tsx", "refreshResults", {
+    history: {
+      refetch: async () => {
+        await Promise.resolve();
+        operations.push("detail");
+      },
+    },
+    queryClient: { invalidateQueries: async (options: unknown) => operations.push(JSON.parse(JSON.stringify(options))) },
+  });
+  assert.deepEqual(operations, ["detail", { queryKey: ["admin-push-history"] }]);
+});
 
 test("assignment action only edits a draft before the explicit policy save", () => {
   const edits: unknown[] = [];
@@ -114,7 +175,7 @@ function renderPushComponent(file: string, name: string, props: object, context:
   const source = ts.createSourceFile(file, readFileSync(file, "utf8"), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   const component = source.statements.find((node) => ts.isFunctionDeclaration(node) && node.name?.text === name);
   assert.ok(component, name);
-  const code = ts.transpileModule(`(${component.getText(source).replace(/^export /, "")})(props)`, {
+  const code = ts.transpileModule(`(${component.getText(source).replace(/^export (?:default )?/, "")})(props)`, {
     compilerOptions: { target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.React, jsxFactory: "element", jsxFragmentFactory: "Fragment" },
   }).outputText;
   return runInNewContext(code, {
@@ -132,6 +193,39 @@ function elementsOfType(node: unknown, type: string): RenderedElement[] {
   const element = node as RenderedElement;
   return element.type === type ? [element] : elementsOfType(element.children, type);
 }
+
+test("the app-push history tab opens all dispatches and keeps the manual form mounted", () => {
+  const state: unknown[] = [];
+  const render = () => {
+    let index = 0;
+    return renderPushComponent("components/admin/pages/AdminPushPage.tsx", "AdminPushPage", {}, {
+      styles: {}, View: "View", Chip: "Chip", PushPolicies: "PushPolicies", ManualPush: "ManualPush",
+      AdminPushHistory: "AdminPushHistory",
+      useState: (initial: unknown) => {
+        const position = index++;
+        if (!(position in state)) state[position] = initial;
+        return [state[position], (value: unknown) => { state[position] = value; }];
+      },
+    });
+  };
+  const selectTab = (label: string) => {
+    const tab = elementsOfType(render(), "Chip").find(({ props }) => props.label === label);
+    assert.ok(tab, label);
+    (tab.props.onPress as () => void)();
+  };
+  assert.equal(elementsOfType(render(), "AdminPushHistory").length, 0);
+  selectTab("단체 발송");
+  assert.equal(elementsOfType(render(), "ManualPush").length, 1);
+  selectTab("발송 기록");
+  const page = render();
+  const [history] = elementsOfType(page, "AdminPushHistory");
+  assert.equal(history?.props.initialEventType, "all");
+  const manualPanel = elementsOfType((page as RenderedElement).children, "View")
+    .find(({ children }) => elementsOfType(children, "ManualPush").length === 1);
+  assert.ok(manualPanel);
+  assert.equal((manualPanel.props.style as { display: string }).display, "none");
+  assert.equal(elementsOfType(manualPanel, "ManualPush")[0].props.active, false);
+});
 
 test("an off-page saved push recipient renders their nickname and is removed by member ID", () => {
   const policy = {

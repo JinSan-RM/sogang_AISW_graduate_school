@@ -357,7 +357,7 @@ export const registrationApi = {
     return response.data;
   },
   getAdminPrivacyPolicy: async (sessionGeneration?: number) => {
-    const response = await api.get<ApiSuccess<PrivacyPolicyVersion>>(
+    const response = await api.get<ApiSuccess<PrivacyPolicyVersion & { can_publish_body: boolean }>>(
       "/registration/admin/privacy-policy",
       { skipAppErrorOverlay: true, _sessionGeneration: sessionGeneration },
     );

@@ -1,7 +1,7 @@
 import { SearchIcon } from "../../../components/icons";
 import EmptyState from "../../../components/EmptyState";
-import { useIsFocused } from "@react-navigation/native";
-import { router } from "expo-router";
+import { StackActions, useIsFocused, useNavigationState, useRoute } from "@react-navigation/native";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, BackHandler, FlatList, Platform, Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "../../../components/AppTypography";
@@ -55,21 +55,50 @@ export default function NoticesScreen() {
 
 function NoticesContent() {
   const isStackRoot = useIsStackRoot();
-  const [selectedFilter, setSelectedFilter] = useState<NoticeFilter>("all");
+  const route = useRoute();
+  const navigation = useNavigation();
+  const isWeb = Platform.OS === "web";
+  const { noticeSearch, noticeFilter } = useLocalSearchParams<{ noticeSearch?: string; noticeFilter?: string }>();
+  const [nativeFilter, setNativeFilter] = useState<NoticeFilter>("all");
+  const selectedFilter = isWeb ? NOTICE_FILTERS.find(({ key }) => key === noticeFilter)?.key ?? "all" : nativeFilter;
+  const setSelectedFilter = (filter: NoticeFilter) => {
+    if (isWeb) router.setParams({ noticeFilter: filter === "all" ? undefined : filter });
+    else setNativeFilter(filter);
+  };
   // 당겨서 새로고침 표시는 사용자가 실제로 당겼을 때만 켠다.
   // 탭 진입 시 자동으로 도는 백그라운드 refetch(isRefetching)에 연동하면
   // Android 기본 새로고침 아이콘(흰 원)이 탭을 바꿀 때마다 잠깐 떠 보인다.
   const [pullRefreshing, setPullRefreshing] = useState(false);
-  // 검색은 커뮤니티 게시판처럼 이 화면 안에서 연다. 상단 바만 검색 바로 바뀌고 칩·목록은 그대로이며,
-  // 검색하면 같은 목록에 검색어를 붙여 다시 받는다. 뒤로(<·안드로이드 뒤로·밀어서 뒤로)는 검색부터 닫는다.
-  const [showSearch, setShowSearch] = useState(false);
+  // 웹에서는 같은 화면을 스택에 쌓아 브라우저 뒤로가기가 검색만 닫도록 한다.
+  const [nativeSearchOpen, setNativeSearchOpen] = useState(false);
+  const showSearch = isWeb ? noticeSearch === "1" : nativeSearchOpen;
+  const hasNoticesListBelow = useNavigationState((state) => {
+    const previous = state.routes[state.routes.findIndex(({ key }) => key === route.key) - 1];
+    return previous?.name === route.name && (previous.params as { noticeSearch?: string } | undefined)?.noticeSearch !== "1";
+  });
   const [queryInput, setQueryInput] = useState("");
   const [query, setQuery] = useState("");
+  const openSearch = () => {
+    if (isWeb) {
+      navigation.dispatch(StackActions.push(route.name, { noticeSearch: "1", noticeFilter: selectedFilter }));
+    } else {
+      setNativeSearchOpen(true);
+    }
+  };
   const closeSearch = useCallback(() => {
-    setShowSearch(false);
+    if (isWeb && hasNoticesListBelow) {
+      router.back();
+      return;
+    }
     setQuery("");
     setQueryInput("");
-  }, []);
+    if (isWeb) {
+      // 직접 연 검색 주소 아래에는 공지 목록이 없을 수 있다.
+      router.setParams({ noticeSearch: undefined });
+    } else {
+      setNativeSearchOpen(false);
+    }
+  }, [hasNoticesListBelow, isWeb]);
   // 이 화면이 맨 앞에 있을 때만 안드로이드 뒤로로 검색을 닫는다(위에 글 상세가 열려 있으면 상세가 받는다).
   // 탭 첫 화면은 focus 이벤트로 상태를 건드리지 않는다(tests/tabRootReset). 그래서 화면이 앞에 있는지만 본다.
   const isFocused = useIsFocused();
@@ -110,7 +139,7 @@ function NoticesContent() {
           onBack={isStackRoot ? undefined : () => router.back()}
           backgroundColor={COLORS.surface}
           right={
-            <AppBarIconButton label="검색" onPress={() => setShowSearch(true)}>
+            <AppBarIconButton label="검색" onPress={openSearch}>
               <SearchIcon size={20} color={COLORS.text} />
             </AppBarIconButton>
           }

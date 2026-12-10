@@ -3,9 +3,10 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { faqAnswerParagraphs } from "../utils/faqAccordion";
-import { FAQ_CATEGORY_FILTERS, faqCategoryKey, filterFaqsByCategory } from "../utils/faqCategory";
+import { FAQ_CATEGORIES, FAQ_CATEGORY_FILTERS, faqCategoryKey, faqCategorySaveFields, filterFaqsByCategory } from "../utils/faqCategory";
 
 const FAQ_SCREEN = "app/(tabs)/(home,notices,community,participation,council)/faq.tsx";
+const FAQ_ADMIN = "components/admin/useAdminController.tsx";
 
 test("FAQ 분류 칩은 피그마 FAQ-v2 순서대로 전체 · 수강신청 · 타 대학원 · 청강 · 학사 · 졸업 · 기타", () => {
   assert.deepEqual(
@@ -26,6 +27,28 @@ test("FAQ 분류가 비어 있거나 모르는 값이면 기타로 본다", () =
   assert.equal(faqCategoryKey(""), "etc");
   assert.equal(faqCategoryKey("general"), "etc");
   assert.equal(faqCategoryKey("원우회"), "etc");
+});
+
+test("관리자가 새 FAQ를 등록하면 선택한 분류 또는 기본값 기타를 저장한다", () => {
+  assert.deepEqual(faqCategorySaveFields(undefined, false), { category: "etc" });
+  for (const { key } of FAQ_CATEGORIES) {
+    assert.deepEqual(faqCategorySaveFields(key, false), { category: key });
+  }
+});
+
+test("관리자가 기존 FAQ에서 분류를 직접 바꿀 때만 분류를 저장한다", () => {
+  assert.deepEqual(faqCategorySaveFields(undefined, true), {});
+  for (const { key } of FAQ_CATEGORIES) {
+    assert.deepEqual(faqCategorySaveFields(key, true), { category: key });
+  }
+});
+
+test("관리자 FAQ 분류 선택과 저장은 회원 화면과 같은 분류 키를 사용한다", () => {
+  const source = readFileSync(FAQ_ADMIN, "utf8");
+  assert.match(source, /faqForm\.category \?\? faqCategoryKey\(editingFAQ\?\.category\)/);
+  assert.match(source, /FAQ_CATEGORIES\.map\(\(\{ key, label \}\) => \(/);
+  assert.match(source, /onPress=\{\(\) => setFAQForm\(\(current\) => \(\{ \.\.\.current, category: key \}\)\)\}/);
+  assert.match(source, /\.\.\.faqCategorySaveFields\(faqForm\.category, Boolean\(editingFAQ\)\)/);
 });
 
 test("FAQ 분류 칩을 고르면 그 분류 질문만 원래 순서대로 남는다", () => {

@@ -379,7 +379,7 @@ export type FAQItem = {
   id: number;
   question: string;
   answer: string;
-  category?: string;
+  category?: string | null;
   sort_order: number;
   is_active: boolean;
   attachments: MediaAsset[];

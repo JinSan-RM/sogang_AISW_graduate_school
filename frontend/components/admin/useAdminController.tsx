@@ -28,6 +28,7 @@ import { adminSaveFeedback, type AdminSaveFeedbackPresentation } from "../../uti
 import { canSaveCohortLeaderCards, canSaveCurrentCouncilCards, canSavePastCouncilCards, cohortLeaderEditorFormsFromMetadata, councilDraftHasChanges, councilGalleryFields, currentCouncilEditorFormsFromMetadata, currentCouncilFormsFromMetadata, moveCouncilIntroductionItem, pastCouncilEditorFormsFromMetadata, pastCouncilFormsFromMetadata, rehydrateCouncilDraft, withCohortLeaderMetadata, withCurrentCouncilMetadata, withPastCouncilMetadata, type CouncilDraft, type CurrentCouncilFormData } from "../../utils/councilIntroductions";
 import { formatBoardDateTime, koreaDateTimeInputToUtcISOString, utcApiDateTimeToKoreaInput } from "../../utils/dateFormat";
 import { EVENT_CATEGORY_OPTIONS, eventCategoryValueForSubmit, eventDisplayCategory } from "../../utils/eventCategoryPresentation";
+import { FAQ_CATEGORIES, faqCategoryKey, faqCategorySaveFields } from "../../utils/faqCategory";
 import { pickAndUploadBannerImage, pickAndUploadContentImage, pickAndUploadImages } from "../../utils/mediaPicker";
 import { formatPastCouncilActivitiesForEditing, parsePastCouncilActivitiesForStorage } from "../../utils/pastCouncil";
 import { ADMIN_POST_MODE_FILTERS, ActionButton, AdminBoardsQueryData, AdminPostCard, AdminPostMode, AdminSection, BOARD_TYPE_LABELS, BannerForm, BannerImageSlot, BannerSaveMessage, BoardForm, COLORS, Chip, CohortLeaderForm, EventCard, EventDateTimePicker, ExternalLinkDraftState, FAQForm, Field, IntroPhotoGalleryEditor, NOTICE_CATEGORY_OPTIONS, NoticeCard, NoticeForm, OptimisticManagedBoard, Panel, PastCouncilForm, RADIUS, SuggestionAdminCard, SuggestionAdminFilter, USER_ROLE_LABELS, UnsupportedBoardContent, appendedIntroGalleryPatch, bannerFormFromItem, bannerPosition, cleanNullable, cleanOptional, emptyBanner, emptyBoard, emptyCohortLeader, emptyCurrentCouncil, emptyFAQ, emptyNotice, emptyPastCouncil, externalLinkBoardTransition, externalLinkNavigationTransition, externalLinkSaveTransition, firstParam, introGalleryPatch, mediaUrl, normalizeNoticeCategoryValue, parseSort } from "./AdminControls";
@@ -350,7 +351,7 @@ export function useAdminController() {
 
   const [pastCouncilsSaving, setPastCouncilsSaving] = useState(false);
 
-  const [editingFAQId, setEditingFAQId] = useState<number | null>(null);
+  const [editingFAQ, setEditingFAQ] = useState<FAQItem | null>(null);
 
   const [faqForm, setFAQForm] = useState<FAQForm>(emptyFAQ);
 
@@ -2376,12 +2377,12 @@ export function useAdminController() {
   };
 
   const resetFAQForm = () => {
-    setEditingFAQId(null);
+    setEditingFAQ(null);
     setFAQForm(emptyFAQ);
   };
 
   const handleEditFAQ = (item: FAQItem) => {
-    setEditingFAQId(item.id);
+    setEditingFAQ(item);
     setFAQForm({
       question: item.question,
       answer: item.answer,
@@ -2400,11 +2401,12 @@ export function useAdminController() {
       question,
       answer,
       is_active: true,
+      ...faqCategorySaveFields(faqForm.category, Boolean(editingFAQ)),
     };
 
     try {
-      if (editingFAQId) {
-        await faqApi.updateFAQ(editingFAQId, payload);
+      if (editingFAQ) {
+        await faqApi.updateFAQ(editingFAQ.id, payload);
       } else {
         await faqApi.createFAQ(payload);
       }
@@ -3126,16 +3128,28 @@ export function useAdminController() {
     }
   };
 
+  const selectedFAQCategory = faqForm.category ?? faqCategoryKey(editingFAQ?.category);
   const renderFaqContent = () => (
     <View style={{ gap: 12 }}>
       <Panel>
         <View style={{ gap: 10 }}>
-          <BoardSectionTitle style={{ color: COLORS.primary900, fontSize: 18, fontWeight: "600" }}>{editingFAQId ? "FAQ 수정" : "FAQ 등록"}</BoardSectionTitle>
+          <BoardSectionTitle style={{ color: COLORS.primary900, fontSize: 18, fontWeight: "600" }}>{editingFAQ ? "FAQ 수정" : "FAQ 등록"}</BoardSectionTitle>
           <Field value={faqForm.question} onChangeText={(value) => setFAQForm((current) => ({ ...current, question: value }))} placeholder="질문" />
           <Field value={faqForm.answer} onChangeText={(value) => setFAQForm((current) => ({ ...current, answer: value }))} placeholder="답변" multiline />
+          <Text style={{ color: COLORS.text, fontWeight: "600" }}>분류</Text>
+          <BoardFilterRow>
+            {FAQ_CATEGORIES.map(({ key, label }) => (
+              <Chip
+                key={key}
+                label={label}
+                active={selectedFAQCategory === key}
+                onPress={() => setFAQForm((current) => ({ ...current, category: key }))}
+              />
+            ))}
+          </BoardFilterRow>
           <View style={{ flexDirection: "row", gap: 8 }}>
-            <View style={{ flex: 1 }}><ActionButton icon="save-outline" label={editingFAQId ? "FAQ 저장" : "FAQ 등록"} onPress={handleSaveFAQ} disabled={faqOrderMutation.isPending} /></View>
-            {editingFAQId ? <View style={{ flex: 1 }}><ActionButton label="취소" onPress={resetFAQForm} tone="outline" /></View> : null}
+            <View style={{ flex: 1 }}><ActionButton icon="save-outline" label={editingFAQ ? "FAQ 저장" : "FAQ 등록"} onPress={handleSaveFAQ} disabled={faqOrderMutation.isPending} /></View>
+            {editingFAQ ? <View style={{ flex: 1 }}><ActionButton label="취소" onPress={resetFAQForm} tone="outline" /></View> : null}
           </View>
         </View>
       </Panel>

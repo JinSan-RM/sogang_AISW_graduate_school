@@ -12,6 +12,7 @@ import { adminActivityCertificationBankAccount, adminBoardContentControl } from 
 import { councilGalleryFields, type CohortLeaderFormData, type CurrentCouncilFormData, type PastCouncilFormData } from "../../utils/councilIntroductions";
 import { formatBoardDateTime, utcApiDateTimeToKoreaInput } from "../../utils/dateFormat";
 import { eventCategoryLabel } from "../../utils/eventCategoryPresentation";
+import type { FAQCategoryKey } from "../../utils/faqCategory";
 import { toAbsoluteMediaUrl } from "../../utils/mediaAccess";
 import { formatCohortName } from "../../utils/userLabel";
 
@@ -125,6 +126,7 @@ export type PastCouncilForm = Omit<PastCouncilFormData, "activities"> & { activi
 export type FAQForm = {
   question: string;
   answer: string;
+  category?: FAQCategoryKey;
 };
 
 

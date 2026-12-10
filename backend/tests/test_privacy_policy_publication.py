@@ -2,6 +2,7 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 
 import pytest
+from app.config import settings
 from app.models.audit import OperationalAuditLog
 from app.models.auth import EmailVerificationToken
 from app.models.registration import MajorOption, PrivacyPolicyVersion
@@ -29,9 +30,70 @@ def publish(api, expected_version, body):
     )
 
 
+@pytest.fixture
+def publication_enabled(monkeypatch):
+    monkeypatch.setattr(settings, "privacy_policy_body_publish_enabled", True)
+
+
+def verified_signup_payload(api, version, email):
+    verification_token = "test-policy-verification-token"
+    with api.session() as db:
+        db.add_all([
+            MajorOption(name="Test Major", sort_order=1, is_active=True),
+            EmailVerificationToken(
+                email=email,
+                code_hash=hash_token(verification_token),
+                purpose="register",
+                expires_at=utc_now() + timedelta(minutes=15),
+                consumed_at=utc_now(),
+            ),
+        ])
+        db.commit()
+
+    return {
+        "verification_token": verification_token,
+        "password": "StrongTestPassword1!",
+        "nickname": "Policy Test",
+        "cohort": "72",
+        "major": "Test Major",
+        "phone": "01011112222",
+        "privacy_policy_version": version,
+        "privacy_consent": True,
+    }
+
+
+def test_default_publication_lock_preserves_bodyless_signup(api, legacy_policy):
+    blocked = publish(api, legacy_policy, "Draft policy")
+    assert blocked.status_code == 409
+    assert blocked.json()["code"] == "PRIVACY_POLICY_BODY_PUBLISH_DISABLED"
+
+    active = api.client.get(ADMIN_POLICY, headers=api.headers["admin"])
+    assert active.json()["data"]["can_publish_body"] is False
+    assert active.json()["data"]["body"] is None
+    assert api.client.get(ADMIN_POLICY, headers=api.headers["owner"]).status_code == 403
+    public_policy = api.client.get("/api/registration/options").json()["data"]["privacy_policy"]
+    assert public_policy["version"] == legacy_policy
+    assert "can_publish_body" not in public_policy
+
+    email = "bodyless-consent@sogang.ac.kr"
+    signup = api.client.post("/api/auth/register", json=verified_signup_payload(api, legacy_policy, email))
+    assert signup.status_code == 200
+    with api.session() as db:
+        user = db.scalar(select(User).where(User.email == email))
+        assert user.privacy_policy_version == legacy_policy
+        assert user.privacy_consented_at is not None
+        policies = db.scalars(select(PrivacyPolicyVersion)).all()
+        assert [(policy.version, policy.body, policy.is_active) for policy in policies] == [(legacy_policy, None, True)]
+        assert db.scalar(select(OperationalAuditLog).where(
+            OperationalAuditLog.action == "registration.privacy_policy.activate",
+        )) is None
+
+
+@pytest.mark.usefixtures("publication_enabled")
 def test_publish_immediately_exposes_the_uploaded_text_and_audits_the_generated_version(api, legacy_policy):
     initial = api.client.get(ADMIN_POLICY, headers=api.headers["admin"])
     assert initial.json()["data"]["body"] is None
+    assert initial.json()["data"]["can_publish_body"] is True
     assert initial.headers["cache-control"] == "no-store"
     before = datetime.now(timezone.utc)
 
@@ -48,7 +110,7 @@ def test_publish_immediately_exposes_the_uploaded_text_and_audits_the_generated_
     assert active.json()["data"]["privacy_policy"] == published
     assert active.headers["cache-control"] == "no-store"
     admin = api.client.get(ADMIN_POLICY, headers=api.headers["admin"])
-    assert admin.json()["data"] == published
+    assert admin.json()["data"] == {**published, "can_publish_body": True}
     with api.session() as db:
         logs = db.scalars(
             select(OperationalAuditLog).where(OperationalAuditLog.action == "registration.privacy_policy.activate")
@@ -60,6 +122,7 @@ def test_publish_immediately_exposes_the_uploaded_text_and_audits_the_generated_
         assert "body" not in logs[0].details
 
 
+@pytest.mark.usefixtures("publication_enabled")
 def test_publish_rejects_stale_preview_without_replacing_current_policy_and_accepts_identical_retry(api, legacy_policy):
     original = publish(api, legacy_policy, "First policy").json()["data"]
     retry = publish(api, legacy_policy, "First policy")
@@ -74,6 +137,7 @@ def test_publish_rejects_stale_preview_without_replacing_current_policy_and_acce
         assert [(item.version, item.is_active) for item in policies] == [(legacy_policy, False), (original["version"], True)]
 
 
+@pytest.mark.usefixtures("publication_enabled")
 def test_member_can_view_the_version_they_accepted_after_new_publication(api, legacy_policy):
     first = publish(api, legacy_policy, "Accepted policy").json()["data"]
     with api.session() as db:
@@ -94,6 +158,7 @@ def test_member_can_view_the_version_they_accepted_after_new_publication(api, le
     assert api.client.get(CONSENTED_POLICY).status_code == 401
 
 
+@pytest.mark.usefixtures("publication_enabled")
 def test_old_admin_can_set_legacy_metadata_but_cannot_replace_a_published_document(api, legacy_policy):
     metadata = {"version": "legacy update", "effective_at": "2026-07-13T00:00:00"}
     legacy_update = api.client.put(ADMIN_POLICY, json=metadata, headers=api.headers["admin"])
@@ -105,7 +170,7 @@ def test_old_admin_can_set_legacy_metadata_but_cannot_replace_a_published_docume
         assert blocked.status_code == 409
         assert blocked.json()["code"] == "PRIVACY_POLICY_UPLOAD_REQUIRED"
     active = api.client.get(ADMIN_POLICY, headers=api.headers["admin"])
-    assert active.json()["data"] == published
+    assert active.json()["data"] == {**published, "can_publish_body": True}
 
 
 def test_publish_requires_admin(api, legacy_policy):
@@ -121,33 +186,12 @@ def test_publish_rejects_blank_null_byte_or_oversized_policy_text(api, legacy_po
     assert response.json()["code"] == "VALIDATION_ERROR"
 
 
-def test_signup_requires_a_matching_uploaded_body_digest_without_consuming_the_verification_token(api, legacy_policy):
+@pytest.mark.usefixtures("publication_enabled")
+def test_signup_requires_a_matching_uploaded_body_digest_without_consuming_the_verification_token(api, legacy_policy, monkeypatch):
     email = "uploaded-consent@sogang.ac.kr"
-    verification_token = "test-policy-verification-token"
-    with api.session() as db:
-        db.add_all([
-            MajorOption(name="Test Major", sort_order=1, is_active=True),
-            EmailVerificationToken(
-                email=email,
-                code_hash=hash_token(verification_token),
-                purpose="register",
-                expires_at=utc_now() + timedelta(minutes=15),
-                consumed_at=utc_now(),
-            ),
-        ])
-        db.commit()
-
     published = publish(api, legacy_policy, "An updated processing policy.").json()["data"]
-    credentials = {
-        "verification_token": verification_token,
-        "password": "StrongTestPassword1!",
-        "nickname": "Policy Test",
-        "cohort": "72",
-        "major": "Test Major",
-        "phone": "01011112222",
-        "privacy_policy_version": published["version"],
-        "privacy_consent": True,
-    }
+    monkeypatch.setattr(settings, "privacy_policy_body_publish_enabled", False)
+    credentials = verified_signup_payload(api, published["version"], email)
     for request_payload, code in (
         ({**credentials, "privacy_policy_version": legacy_policy}, "PRIVACY_POLICY_VERSION_MISMATCH"),
         (credentials, "PRIVACY_POLICY_CLIENT_UPDATE_REQUIRED"),

@@ -76,6 +76,7 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
   const queryKey = [...activePolicyKey, sessionGeneration];
   const policyQuery = useQuery({ queryKey, queryFn: () => registrationApi.getAdminPrivacyPolicy(sessionGeneration) });
   const policy = policyQuery.data?.data;
+  const canPublishBody = policy?.can_publish_body === true;
   const [draft, setDraft] = useState<PolicyDraft | null>(null);
   const [showCurrent, setShowCurrent] = useState(false);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -103,7 +104,7 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
   };
 
   const publish = async () => {
-    if (!draft || busyRef.current || policyQuery.isError || activeVersionChanged) return;
+    if (!draft || !canPublishBody || busyRef.current || policyQuery.isError || activeVersionChanged) return;
     busyRef.current = true;
     setBusy("publishing");
     setFeedback(null);
@@ -112,7 +113,7 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
       if (sessionGeneration !== useUserStore.getState().sessionGeneration) return;
       const response = await registrationApi.publishPrivacyPolicy({ body: draft.body, expected_version: draft.expectedVersion }, sessionGeneration);
       if (sessionGeneration !== useUserStore.getState().sessionGeneration) return;
-      queryClient.setQueryData(queryKey, response);
+      queryClient.setQueryData(queryKey, { ...response, data: { ...response.data, can_publish_body: canPublishBody } });
       setDraft(null);
       setShowCurrent(true);
       setFeedback({ message: "새 개인정보 처리방침이 신규 가입에 적용되었습니다." });
@@ -123,7 +124,11 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
       ]);
     } catch (error) {
       if (sessionGeneration !== useUserStore.getState().sessionGeneration) return;
-      if (apiErrorCode(error) === "PRIVACY_POLICY_VERSION_MISMATCH") {
+      const code = apiErrorCode(error);
+      if (code === "PRIVACY_POLICY_BODY_PUBLISH_DISABLED") {
+        setFeedback({ message: "서버에서 본문 게시가 잠겼습니다. 파일은 계속 미리볼 수 있습니다.", error: true });
+        await policyQuery.refetch();
+      } else if (code === "PRIVACY_POLICY_VERSION_MISMATCH") {
         const latest = await policyQuery.refetch();
         if (!latest.isError && latest.data?.data.version === draft.expectedVersion) {
           setFeedback({ message: "현재 버전을 다시 확인하고 적용해 주세요.", error: true });
@@ -181,7 +186,10 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
 
       <View style={styles.group}>
         <Text accessibilityRole="header" style={styles.heading}>새 처리방침 업로드</Text>
-        <Text style={styles.muted}>UTF-8 TXT 파일을 선택하고 본문을 확인한 뒤 적용하세요. 신규 가입 화면에 즉시 반영됩니다.</Text>
+        <Text style={styles.muted}>UTF-8 TXT 파일을 선택해 본문을 확인하세요.</Text>
+        {policy && !canPublishBody && (
+          <Text style={styles.muted}>본문 게시가 잠겨 있습니다. 앱 업데이트를 배포한 뒤 서버에서 게시를 허용할 수 있습니다.</Text>
+        )}
         <View style={styles.actions}>
           <PolicyButton label={busy === "choosing" ? "파일 읽는 중" : "TXT 파일 선택"} disabled={busy !== null || !policy || policyQuery.isError} onPress={() => void choose()} />
         </View>
@@ -206,7 +214,7 @@ function PolicyPanel({ sessionGeneration }: { sessionGeneration: number }) {
               <PolicyButton
                 label={busy === "publishing" ? "적용 중" : "업로드 및 적용"}
                 primary
-                disabled={busy !== null || policyQuery.isError || activeVersionChanged}
+                disabled={!canPublishBody || busy !== null || policyQuery.isError || activeVersionChanged}
                 onPress={() => void publish()}
               />
             </View>

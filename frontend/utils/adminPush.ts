@@ -1,4 +1,4 @@
-import type { AdminPushHistoryEvent, AdminPushManualRequest, AdminPushPolicy, AdminPushPolicyInput } from "../types";
+import type { AdminPushHistoryDetail, AdminPushHistoryEvent, AdminPushManualRequest, AdminPushPolicy, AdminPushPolicyInput } from "../types";
 
 export const PUSH_TITLE_MAX = 80;
 export const PUSH_BODY_MAX = 240;
@@ -13,13 +13,13 @@ export const PUSH_EVENT_LABELS: Record<AdminPushHistoryEvent, string> = {
 };
 
 const statusLabels: Record<string, string> = {
-  pending: "발송 대기",
+  pending: "처리 중",
   queued: "발송 대기",
   sending: "발송 중",
   sent: "Expo 접수",
   accepted: "FCM 접수",
   delivered: "푸시 서비스 전달",
-  partial: "일부 전달",
+  partial: "결과 혼재",
   failed: "실패",
   unknown: "결과 미확인",
   skipped: "미발송",
@@ -28,17 +28,17 @@ const statusLabels: Record<string, string> = {
 const reasonLabels: Record<string, string> = {
   policy_disabled: "발송 정책 꺼짐",
   policy_changed: "발송 정책 변경",
-  no_recipients: "대상 없음",
-  no_device: "등록된 기기 없음",
-  provider_disabled: "앱 푸시 비활성",
+  no_recipients: "발송 대상 없음",
+  no_device: "등록된 푸시 기기 없음",
+  provider_disabled: "서버에서 해당 푸시 발송이 꺼져 있음",
   ineligible: "발송 대상에서 제외됨",
-  opted_out: "알림 수신 설정 꺼짐",
+  opted_out: "회원이 해당 알림을 꺼 둠",
   case_unavailable: "접수 건을 확인할 수 없음",
-  provider_setup_required: "푸시 서비스 설정 필요",
+  provider_setup_required: "서버의 푸시 서비스 설정 확인 필요",
   fcm_sender_mismatch: "Firebase 프로젝트 불일치",
   outcome_unknown: "발송 결과 확인 필요",
   receipt_unavailable: "Expo 결과 조회 불가",
-  device_not_registered: "기기 등록 해제",
+  device_not_registered: "기기 등록 정보가 유효하지 않음",
   message_too_big: "메시지 크기 초과",
   provider_rate_limit: "발송 요청 제한 초과",
   provider_rejected: "푸시 서비스에서 거절됨",
@@ -77,6 +77,43 @@ export function pushStatusLabel(status: string) {
 
 export function pushReasonLabel(reason: string | null) {
   return reason ? reasonLabels[reason] ?? "상세 결과 확인 필요" : null;
+}
+
+export function pushDispatchReasonLabel(reason: string | null, recipientCount: number) {
+  if (reason === "no_recipients" && recipientCount > 0) return null;
+  return pushReasonLabel(reason);
+}
+
+type PushDeviceResult = AdminPushHistoryDetail["recipients"][number]["deliveries"][number];
+
+export function pushHistoryBreakdown(counts: AdminPushHistoryDetail["counts"]) {
+  const outcomes = [
+    ["delivered", "서비스 전달"], ["accepted", "FCM 접수"], ["partial", "결과 혼재"], ["failed", "실패"],
+    ["skipped", "미발송"], ["pending", "처리 중"], ["unknown", "결과 미확인"], ["removed", "삭제된 계정"],
+  ] as const;
+  return outcomes.map(([status, label]) => ({ status, label, count: counts[status] ?? 0 }))
+    .filter(({ status, count }) => status === "delivered" || count > 0);
+}
+
+export function pushRecipientIssue(reason: string | null, deliveries: readonly Pick<PushDeviceResult, "error_code">[]) {
+  if (reason) return pushReasonLabel(reason);
+  const issues = [...new Set(deliveries.flatMap(({ error_code }) => error_code ? [error_code] : []))];
+  if (issues.length === 0) return null;
+  return `${pushReasonLabel(issues[0])}${issues.length > 1 ? ` 외 ${issues.length - 1}개` : ""}`;
+}
+
+export function groupPushDeviceResults(deliveries: readonly PushDeviceResult[]) {
+  const groups = new Map<string, PushDeviceResult & { count: number }>();
+  for (const delivery of deliveries) {
+    const key = JSON.stringify([delivery.platform, delivery.provider, delivery.status, delivery.error_code, delivery.checked_at]);
+    const previous = groups.get(key);
+    if (previous) {
+      previous.count += 1;
+    } else {
+      groups.set(key, { ...delivery, count: 1 });
+    }
+  }
+  return [...groups.values()];
 }
 
 export function prepareManualPush(title: string, body: string, audience: AdminPushManualRequest["audience"], recipients: number[]) {

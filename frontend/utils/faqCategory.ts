@@ -16,10 +16,19 @@ export const FAQ_CATEGORY_FILTERS: readonly { key: FAQCategoryFilter; label: str
 ];
 
 const KNOWN_KEYS = new Set<string>(FAQ_CATEGORIES.map((item) => item.key));
+const DEFAULT_FAQ_CATEGORY: FAQCategoryKey = "etc";
 
 export function faqCategoryKey(category: string | null | undefined): FAQCategoryKey {
   const value = category?.trim() ?? "";
-  return KNOWN_KEYS.has(value) ? (value as FAQCategoryKey) : "etc";
+  return KNOWN_KEYS.has(value) ? (value as FAQCategoryKey) : DEFAULT_FAQ_CATEGORY;
+}
+
+export function faqCategorySaveFields(
+  selectedCategory: FAQCategoryKey | undefined,
+  editing: boolean,
+): { category?: FAQCategoryKey } {
+  if (selectedCategory !== undefined) return { category: selectedCategory };
+  return editing ? {} : { category: DEFAULT_FAQ_CATEGORY };
 }
 
 export function filterFaqsByCategory<T extends { category?: string | null }>(

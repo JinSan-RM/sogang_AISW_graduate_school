@@ -408,8 +408,8 @@ Auth: admin
   the ordered options. A missing, duplicate or unknown ID in the list returns
   `409 MAJOR_ORDER_CHANGED`.
 - `PUT /registration/admin/majors/reorder`: send the complete desired `major_ids` and the last loaded `expected_major_ids`. A conflicting order returns `409 MAJOR_ORDER_CONFLICT`.
-- `GET /registration/admin/privacy-policy`: get the active version and stored body.
-- `POST /registration/admin/privacy-policy`: publish plain text with `{body, expected_version}`. The server generates the version and application time. A newer active body returns `409 PRIVACY_POLICY_VERSION_MISMATCH`.
+- `GET /registration/admin/privacy-policy`: get the active version and stored body. This admin response also includes `can_publish_body`.
+- `POST /registration/admin/privacy-policy`: publish plain text with `{body, expected_version}`. The API rejects publication with `409 PRIVACY_POLICY_BODY_PUBLISH_DISABLED` unless the server is configured with `PRIVACY_POLICY_BODY_PUBLISH_ENABLED=true`. Enable it after clients that display and acknowledge the uploaded body have been released. The server generates the version and application time. A newer active version returns `409 PRIVACY_POLICY_VERSION_MISMATCH`.
 - `PUT /registration/admin/privacy-policy`: retain metadata-only compatibility before the first uploaded policy. After publication returns `409 PRIVACY_POLICY_UPLOAD_REQUIRED`.
 
 At least one major option must remain active. Duplicate checks treat the two
@@ -1717,7 +1717,7 @@ FAQ:
 
 - `GET /faqs` user. Only administrators can request `include_inactive=true`.
 - `POST /faqs` admin. Omitting `sort_order` appends the FAQ to the list.
-- `PUT /faqs/{faq_id}` admin. Omitting `sort_order` preserves the current position.
+- `PUT /faqs/{faq_id}` admin. Omitting `sort_order` preserves the current position. Omitting `category` preserves the stored value, including legacy values.
 - `PUT /faqs/reorder` admin. Send the desired order in `faq_ids` and the order
   shown before the move in `expected_faq_ids`. Both include every FAQ ID, including
   inactive entries. The response returns the saved `faq_ids`. Duplicate or invalid

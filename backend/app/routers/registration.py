@@ -7,6 +7,7 @@ from sqlalchemy import select, text, update
 from sqlalchemy.orm import Session
 
 from app.audit import log_admin_action
+from app.config import settings
 from app.deps import get_current_user, get_db, require_admin
 from app.errors import AppException
 from app.models.registration import MajorOption, PrivacyPolicyVersion
@@ -250,7 +251,10 @@ def update_major(
 @router.get("/admin/privacy-policy")
 def get_admin_privacy_policy(response: Response, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     response.headers["Cache-Control"] = "no-store"
-    return success_response(_policy_payload(_active_policy(db)))
+    return success_response({
+        **_policy_payload(_active_policy(db)),
+        "can_publish_body": settings.privacy_policy_body_publish_enabled,
+    })
 
 
 @router.post("/admin/privacy-policy")
@@ -259,6 +263,12 @@ def publish_privacy_policy(
     db: Annotated[Session, Depends(get_db)],
     admin: Annotated[User, Depends(require_admin)],
 ):
+    if not settings.privacy_policy_body_publish_enabled:
+        raise AppException(
+            status_code=409,
+            message="Publishing a privacy policy body is disabled on this server.",
+            code="PRIVACY_POLICY_BODY_PUBLISH_DISABLED",
+        )
     lock_privacy_policy(db)
     current = _active_policy(db)
     if current.body == payload.body:

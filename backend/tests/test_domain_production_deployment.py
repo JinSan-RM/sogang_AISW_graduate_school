@@ -76,3 +76,15 @@ def test_check_rejects_stale_public_settings_without_writing(tmp_path):
     with pytest.raises(ValueError, match="Configure first"):
         module.configure(env, ROOT / "deploy/public-domain.env", check=True)
     assert env.read_text(encoding="utf-8") == stale
+
+
+def test_domain_worker_fcm_uses_recoverable_isolated_metadata_access():
+    compose = (ROOT / "docker-compose.domain.yml").read_text(encoding="utf-8")
+    guard = ROOT / "scripts/production-fcm-metadata-guard.sh"
+    service = ROOT / "deploy/systemd/docker-aisw-fcm-metadata.conf"
+    assert "  notification-worker:\n    networks:\n      default: {}\n      fcm_egress:\n        gw_priority: 1" in compose
+    assert "com.docker.network.bridge.name: aisw-fcm0" in compose
+    assert "DOCKER-USER" in guard.read_text(encoding="utf-8")
+    assert "ExecStartPre=/usr/local/sbin/aisw-fcm-metadata-guard" in service.read_text(encoding="utf-8")
+    lifecycle = (ROOT / "scripts/production-ip.sh").read_text(encoding="utf-8")
+    assert '"$script_dir/production-fcm-metadata-guard.sh" --check' in lifecycle

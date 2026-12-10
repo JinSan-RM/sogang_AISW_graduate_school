@@ -282,6 +282,25 @@ Service Account Credentials and FCM APIs. Set `FCM_SEND_ENABLED=true`,
 environment. The worker requests a short-lived Firebase Messaging token.
 Keep the API and other runtimes unable to mint it.
 
+On the existing domain deployment, the Compose overlay routes the notification
+worker through the dedicated `aisw-fcm0` bridge. Restore the host credential
+filter and Docker startup hook before granting the VM principal access to the
+sender or starting an FCM-enabled worker:
+
+```bash
+sudo install -m 0755 scripts/production-fcm-metadata-guard.sh /usr/local/sbin/aisw-fcm-metadata-guard
+sudo install -d -m 0755 /etc/systemd/system/docker.service.d
+sudo install -m 0644 deploy/systemd/docker-aisw-fcm-metadata.conf /etc/systemd/system/docker.service.d/aisw-fcm-metadata.conf
+sudo systemctl daemon-reload
+sudo /usr/local/sbin/aisw-fcm-metadata-guard
+sudo /usr/local/sbin/aisw-fcm-metadata-guard --check
+```
+
+The filter applies to Docker container egress. The VM host remains the trusted
+administration boundary. Verify that the worker can reach the GCE metadata
+endpoint while the API and web containers cannot. Confirm FCM authorization
+using the provider's validation mode before issuing a real notification.
+
 Verify the signed app against the Firebase Android registration. For an
 isolated pilot, use the confirmed member and registered device before enabling
 general distribution. Admin history can report FCM acceptance, and the physical

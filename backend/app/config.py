@@ -120,6 +120,7 @@ class Settings(BaseSettings):
     public_api_url: str | None = None
     support_url: str | None = None
     privacy_policy_url: str | None = None
+    privacy_policy_body_publish_enabled: bool = False
     account_deletion_url: str | None = None
     operations_alert_webhook_url: str | None = None
     operations_alert_timeout_seconds: int = Field(default=3, ge=1, le=10)

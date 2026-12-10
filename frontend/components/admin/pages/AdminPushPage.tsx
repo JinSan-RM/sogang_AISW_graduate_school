@@ -9,7 +9,7 @@ import { apiErrorStatus } from "../../../utils/authValidation";
 import { AppText as Text, AppTextInput as TextInput } from "../../AppTypography";
 import { ActionButton, Chip, COLORS, Panel } from "../AdminControls";
 import { pushAdminStyles as styles, PushAudiencePicker } from "../AdminPushControls";
-import { PushHistoryDetail } from "../AdminPushHistory";
+import AdminPushHistory, { PushHistoryDetail } from "../AdminPushHistory";
 
 const policyKey = ["admin-push-policies"];
 const eventOrder: readonly AdminPushEvent[] = ["mutual_aid_intake", "suggestion_intake", "mutual_aid_result", "suggestion_result"];
@@ -186,7 +186,7 @@ function PushPolicies({ recipientId }: { recipientId?: number }) {
   );
 }
 
-function ManualPush() {
+function ManualPush({ active }: { active: boolean }) {
   const client = useQueryClient();
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -265,7 +265,7 @@ function ManualPush() {
       {receipt !== undefined && (
         <>
           <Text accessibilityRole="alert">발송 요청을 접수했습니다.</Text>
-          <PushHistoryDetail key={receipt} id={receipt} onClose={() => setReceipt(undefined)} />
+          {active && <PushHistoryDetail key={receipt} id={receipt} onClose={() => setReceipt(undefined)} />}
         </>
       )}
       <Panel>
@@ -295,16 +295,18 @@ function ManualPush() {
 }
 
 export default function AdminPushPage({ recipientId }: { recipientId?: number }) {
-  const [tab, setTab] = useState<"policies" | "manual">("policies");
+  const [tab, setTab] = useState<"policies" | "manual" | "history">("policies");
   const [manualOpened, setManualOpened] = useState(false);
   return (
     <View style={styles.group}>
       <View style={styles.row}>
         <Chip label="정책" active={tab === "policies"} onPress={() => setTab("policies")} />
         <Chip label="단체 발송" active={tab === "manual"} onPress={() => { setTab("manual"); setManualOpened(true); }} />
+        <Chip label="발송 기록" active={tab === "history"} onPress={() => setTab("history")} />
       </View>
       {tab === "policies" && <PushPolicies recipientId={recipientId} />}
-      {manualOpened && <View style={{ display: tab === "manual" ? "flex" : "none" }}><ManualPush /></View>}
+      {manualOpened && <View style={{ display: tab === "manual" ? "flex" : "none" }}><ManualPush active={tab === "manual"} /></View>}
+      {tab === "history" && <AdminPushHistory initialEventType="all" />}
     </View>
   );
 }

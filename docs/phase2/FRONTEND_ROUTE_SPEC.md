@@ -281,6 +281,8 @@ Past councils and FAQ are separate admin sections. Past councils render a counci
 
 On the admin web FAQ list, the handle moves an entry by drag-and-drop or with the Up and Down keys. The displayed order is saved on each move. New entries appear at the end, and the editor has no numeric order field.
 
+The FAQ editor offers the same four categories as the member FAQ. New entries default to 기타, and edits preserve the stored category until an administrator chooses a category.
+
 2026-09-10 council menu override (WP5/WP9 P0 IA): remove the `원우회 활동내역` entry from the shared web/mobile Council hub. Retain the Council bottom tab and its other seven menu items, including Past Councils and their activity detail. Existing activity-history boards, posts, notice linkage, direct routes, and administrator management remain available; this change removes the member hub entry, not stored content.
 
 Notification delivery surfaces:
@@ -291,7 +293,7 @@ Notification delivery surfaces:
 - Closed-site background web push is not provided by `expo-notifications`; it requires a separate service worker, VAPID keys, and web-push provider.
 - Logout deactivates the current native push token before clearing the session.
 
-Web administrators use `/admin/app-push` for automatic policies, designated intake recipients, and standalone confirmed group push. The app push tab inside `/admin/audit-logs` shows receipt history per request and recipient. Case editors send the displayed review or reply revision and preserve unsaved text when a stale save requires a reload.
+Web administrators use `/admin/app-push` for automatic policies, designated intake recipients, and standalone confirmed group push. Its **발송 기록** tab opens the dispatch history for all event types. The app push tab inside `/admin/audit-logs` opens the same history with the intake filter selected. History provides event and result selectors and expandable date and post filters. Opening a record preserves the list and shows a side panel with outcome counts, the notification content, and expandable device outcomes per recipient. Provider acceptance and delivery counts are shown separately. Case editors send the displayed review or reply revision and preserve unsaved text when a stale save requires a reload.
 
 In Member Management, **앱 푸시 수신 대상 지정** opens the policy page with an
 active account ready to add to a selected-member intake policy. The admin

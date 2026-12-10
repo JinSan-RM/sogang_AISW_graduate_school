@@ -216,6 +216,16 @@ fi
 
 validate_config() {
   compose config --quiet
+  local fcm_enabled
+  fcm_enabled="$(dotenv_value FCM_SEND_ENABLED "$resolved_worker_env_file")"
+  if [[ "$domain_enabled" == true ]]; then
+    case "${fcm_enabled,,}" in
+      true|1|on|yes|t|y)
+        bash "$script_dir/production-fcm-metadata-guard.sh" --check ||
+          fail "Install the GCP FCM metadata guard before enabling Android delivery."
+        ;;
+    esac
+  fi
 }
 
 validate_runtime() {
