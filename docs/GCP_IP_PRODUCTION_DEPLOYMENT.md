@@ -66,7 +66,7 @@ that still has connected containers.
 Docker's [IPAM documentation](https://docs.docker.com/reference/compose-file/networks/#ipam)
 and [static-address restart guidance](https://docs.docker.com/reference/cli/docker/network/connect/#network-implications-of-stopping-pausing-or-restarting-containers)
 describe the allocation separation. Operational evidence for this VM is in
-`docs/qa/STATIC_PRODUCTION_DB_IP_2026-11-12.md`.
+[`STATIC_PRODUCTION_DB_IP_2026-11-12.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/STATIC_PRODUCTION_DB_IP_2026-11-12.md).
 
 ## 1. Check out the deployment branch
 

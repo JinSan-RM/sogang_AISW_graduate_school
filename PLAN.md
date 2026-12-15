@@ -18,7 +18,7 @@ copies to web and installed mobile clients. New uploads generate copies eagerly;
 existing assets generate them on first authorized display. Copies use a 2048px
 maximum edge, quality 88, applied orientation and no EXIF; explicit original
 access retains original bytes. No schema or frontend-route change. Local runtime
-evidence and device limits: `docs/qa/HEIC_DISPLAY_2026-10-28.md`. The user then
+evidence and device limits: [`HEIC_DISPLAY_2026-10-28.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/HEIC_DISPLAY_2026-10-28.md). The user then
 authorized production deployment; backend/worker `68ae289` is live with all three
 affected images verified in a browser. Deployment evidence:
 `docs/qa/HEIC_DEPLOYMENT_2026-10-28.md`.
@@ -32,7 +32,7 @@ and private-environment preservation checks and full candidate CI pass. Apple re
 Console shows the update under review after final reload. Both
 retain automatic publication after approval. No account/password or architecture
 change; unmerged functional corrections and physical native QA remain separate.
-Evidence: `docs/qa/RELEASE_1_0_5_GCP_2026-10-20.md`.
+Evidence: [`RELEASE_1_0_5_GCP_2026-10-20.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/RELEASE_1_0_5_GCP_2026-10-20.md).
 
 2026-10-08 integration hardening (WP5/WP8/WP9): refresh locked account credentials before irreversible deletion; enforce the existing processing-author/admin mutual-aid evidence policy for media and post serialization; isolate administrator confirmations by authenticated session; route web notice edits through the dedicated body/poll editor. PostgreSQL board create/update/archive share one transaction advisory lock before board reads/locks; real concurrent reparent and child-create/archive regressions pass. The user authorized consolidating named branches, removing integrated branch refs, pushing main and updating GCP. Physical native QA remains Phase 5; no store release is included.
 
@@ -142,7 +142,7 @@ support for earlier clients; preserve guide media requirements, operation-state
 controls and activity-certification eligibility. This is a form/API requirement
 correction within the existing board architecture.
 
-2026-10-07 WP8/WP9 follow-up: user authorized implementation of all existing administrator tabs as separate web pages, preserving all operations and allowing provisional choices for later correction. Retain Expo Router and existing server/session/domain logic. Canonical nested admin routes share a persistent layout/controller; presentation is split by page. Old section links and native administration remain compatible. Dashboard receives daily content/detail and seven-day first-party member traffic from protected APIs; no external analytics provider. Implementation/decision ledger: [`2026-10-07-admin-pages.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/superpowers/plans/2026-10-07-admin-pages.md) and `docs/qa/ADMIN_PAGES_DECISIONS_2026-10-07.md`.
+2026-10-07 WP8/WP9 follow-up: user authorized implementation of all existing administrator tabs as separate web pages, preserving all operations and allowing provisional choices for later correction. Retain Expo Router and existing server/session/domain logic. Canonical nested admin routes share a persistent layout/controller; presentation is split by page. Old section links and native administration remain compatible. Dashboard receives daily content/detail and seven-day first-party member traffic from protected APIs; no external analytics provider. Implementation/decision ledger: [`2026-10-07-admin-pages.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/superpowers/plans/2026-10-07-admin-pages.md) and [`ADMIN_PAGES_DECISIONS_2026-10-07.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/ADMIN_PAGES_DECISIONS_2026-10-07.md).
 
 Admin direction confirmed on 2026-10-07 (WP8/WP9): administrators will operate through the web. Preserve all current administration behavior while giving `/admin` a desktop console independent of the member app's 405px web frame. Reuse the existing Expo project, APIs, sessions, and domain rules; native administrators retain ordinary member features. The user approved the latest main-page mockup and requested implementation with “메인부터 작업 시작”. The main, desktop shell, protected daily overview, first-party member traffic and expanded audit coverage are implemented. Existing editors and dashboard remain reachable; their new designs remain under review in `docs/superpowers/specs/2026-10-07-web-only-admin-console-design.md`.
 
