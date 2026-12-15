@@ -1691,7 +1691,7 @@ Admin CRUD:
 - `POST /events`
 - `PUT /events/{event_id}`
 - `DELETE /events/{event_id}`
-- `POST /events/admin/dispatch-reminders`: idempotently creates D-day and D-1 notifications for the selected date.
+- `POST /events/admin/dispatch-reminders`: idempotently creates D-day inbox notifications for events starting on the selected Korean calendar date.
 
 For additional event information, use the linked notice. The event API omits
 location and description from its request schema and responses. Requests from
@@ -1785,7 +1785,7 @@ Council workflow notifications use `notification_type: "council"` and respect th
 
 New suggestion and mutual-aid submissions send a council notification to active administrators who enable council notifications. The notification links to the submitted post and uses a generic receipt message so the payload carries no author identity, submission text, or evidence. Opening the linked post uses the existing post access checks.
 
-New notice posts create `notice` notifications immediately. Event reminders use a per-user deduplication key so scheduled work can be retried safely.
+New notice posts create `notice` notifications immediately. Automatic and manual D-day event reminders appear only in the app inbox. They use a per-user deduplication key so scheduled work can be retried safely.
 
 ### GET `/notifications/settings/me`
 

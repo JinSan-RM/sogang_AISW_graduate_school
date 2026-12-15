@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from unittest.mock import Mock
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -184,3 +185,28 @@ def test_event_reminders_use_the_full_korea_calendar_day(api) -> None:
         )
     assert expected_event_ids <= notified_event_ids
     assert excluded_event_ids.isdisjoint(notified_event_ids)
+
+
+def test_event_reminder_creates_an_in_app_notification_without_native_push(api, monkeypatch) -> None:
+    send_push = Mock()
+    monkeypatch.setattr("app.notifications.send_push_to_user", send_push)
+    with api.session() as db:
+        event = _event("학기말시험", _kst(2026, 9, 1, 9))
+        db.add(event)
+        db.commit()
+        event_id = event.id
+
+    response = api.client.post(
+        "/api/events/admin/dispatch-reminders",
+        params={"target_date": "2026-09-01"},
+        headers=api.headers["admin"],
+    )
+
+    assert response.status_code == 200
+    with api.session() as db:
+        reminder = db.scalars(
+            select(Notification).where(Notification.event_id == event_id, Notification.user_id == 1)
+        ).one()
+        assert reminder.notification_type == "event"
+        assert reminder.message == "학기말시험 일정이 오늘이에요"
+    send_push.assert_not_called()
