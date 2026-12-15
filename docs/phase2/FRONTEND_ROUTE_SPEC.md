@@ -257,10 +257,8 @@ The admin console exposes one Board Management entry. It groups every board as A
 
 2026-12-06 WP5/WP8. In the web `club-promo` list, each row shows the
 current representative thumbnail and an image change or registration action.
-The image dialog previews the current photo and the full selected photo.
-Before saving, it also shows a square, center-cropped preview using the same
-thumbnail framing as the administrator list. The web editor lazily loads
-heic-to for an in-browser JPEG preview of HEIC/HEIF. The Nginx
+The image dialog previews the current and selected images. The web editor
+lazily loads heic-to for an in-browser JPEG preview of HEIC/HEIF. The Nginx
 worker policy allows the local preview worker. Saving uploads the original
 selection and applies it via the existing representative-image endpoint.
 [heic-to source and license](https://github.com/hoppergee/heic-to)
