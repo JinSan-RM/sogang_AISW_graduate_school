@@ -721,6 +721,8 @@ transition to a build that displays and acknowledges the document.
 
 - 2026-12-06 WP8: member management omits enrollment status from the account list, editor, and legacy cards.
 
+- 2026-12-06 WP5/WP8: the administrator club image dialog shows the new photo's square list crop before saving.
+
 2026-11-23 P0 board management: the web management rail follows the member
 tabs and their submenus, sharing the member notice, resource, and participation
 filters. Legacy, custom, and inactive boards remain accessible through the
