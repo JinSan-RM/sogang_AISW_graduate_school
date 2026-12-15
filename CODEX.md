@@ -37,7 +37,7 @@ VM is now `e2-custom-medium-6144` (6GiB), retaining its instance ID, 50GB disk,
 reserved IP and DB `172.18.0.2:5432`. Post-boot services/HTTPS/DB checks pass;
 RAM use was about 0.9GB, swap remained unused and no startup OOM was found.
 Windows focused tests 68 passed; isolated Linux suite 706 passed, 7 skipped.
-Evidence: `docs/qa/LOCAL_IMAGE_DEPLOYMENT_RESIZE_2026-11-12.md`. Plan:
+Evidence: [`LOCAL_IMAGE_DEPLOYMENT_RESIZE_2026-11-12.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/LOCAL_IMAGE_DEPLOYMENT_RESIZE_2026-11-12.md). Plan:
 [`2026-11-12-local-image-deployment-resize.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/superpowers/plans/2026-11-12-local-image-deployment-resize.md); operator steps:
 `docs/LOCAL_IMAGE_PRODUCTION_DEPLOYMENT.md`. No GitHub push.
 
@@ -49,7 +49,7 @@ replacement; two actual DB recreations retained `.2`, all 40 public-table counts
 and exact runtime images/environment/mounts/ports. Backend DNS/TCP and both HTTPS
 readiness/web checks passed; maintenance took 43.08 seconds. Targeted deployment
 tests: 19 passed. Source and evidence:
-`docs/qa/STATIC_PRODUCTION_DB_IP_2026-11-12.md`. No schema/application release.
+[`STATIC_PRODUCTION_DB_IP_2026-11-12.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/STATIC_PRODUCTION_DB_IP_2026-11-12.md). No schema/application release.
 
 2026-10-28 WP5/WP9 P0 HEIC display compatibility: implemented protected JPEG
 display copies for new and existing HEIC/HEIF assets while retaining originals,
@@ -57,7 +57,7 @@ IDs, original metadata and access policy. Representation-scoped signatures,
 atomic bounded conversion, private cache/deletion rollback and async upload
 offloading are covered by API/lifecycle regressions. The three affected legacy
 HEIC copies decode as JPEG in Chromium without changing original hashes. Local
-verification and remaining native QA: `docs/qa/HEIC_DISPLAY_2026-10-28.md`.
+verification and remaining native QA: [`HEIC_DISPLAY_2026-10-28.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/HEIC_DISPLAY_2026-10-28.md).
 User-authorized production deployment completed with candidate `68ae289`;
 Linux 658 tests, live member API checks and six browser loads across domain/IP pass.
 Evidence: `docs/qa/HEIC_DEPLOYMENT_2026-10-28.md`.
@@ -74,7 +74,7 @@ source, signing/profile and Android16KB checks pass. Apple build17 is VALID and
 reload, with no pending pre-review banner. Existing reviewer username/password matched
 the same production account; only store login instructions were corrected to its
 registered email, with no account/password change. Approval/public availability
-remain external store steps. Evidence: `docs/qa/RELEASE_1_0_5_GCP_2026-10-20.md`;
+remain external store steps. Evidence: [`RELEASE_1_0_5_GCP_2026-10-20.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/RELEASE_1_0_5_GCP_2026-10-20.md);
 plan: [`2026-10-20-release-1.0.5-gcp.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/superpowers/plans/2026-10-20-release-1.0.5-gcp.md).
 
 2026-10-09 WP9 store follow-up: user explicitly requested store submission and
@@ -824,7 +824,7 @@ navigation-lock flag. Evidence is in the member-management QA note above.
 
 2026-10-07 board console refinement (WP8/WP9 P0): implemented the approved white desktop screen with the current member taxonomy (원우회, 참여활동, 커뮤니티, 공지사항), tag filters and a compact paginated post table; removed the board finder. Settings and notice editing open on demand. New boards select a section and optional parent, including nested children. Administrator removal hides the complete branch and preserves posts/comments; hidden boards remain selectable and individually restorable after their parent. Existing dedicated editors and legacy boards remain reachable. Protected APIs validate section/category placement, parent existence, active ancestors and cycles, and filter board sets/notice categories before pagination. No schema change. Frontend 842/842, backend 551 passed/1 skipped, typecheck and scoped lint passed; local browser creation/removal/restoration and 1024/1440px checks recorded in [`ADMIN_BOARDS_WEB_2026-10-07.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/qa/ADMIN_BOARDS_WEB_2026-10-07.md).
 
-2026-10-07 all-tabs continuation (WP8/WP9): separate canonical web pages now cover all current administrator tabs under a persistent protected layout. Extracted controls/handlers/page views preserve every specialized board editor, request processing, images, Excel rules, account/report/policy controls, logs/import review and dashboard commands. Web confirmations execute their callbacks. Added the protected KST daily dashboard with seven-day traffic and independent post/comment drilldown. Admin post routes reuse existing forms with admin navigation; old section/event links stay compatible. User-authorized provisional defaults/verification: `docs/qa/ADMIN_PAGES_DECISIONS_2026-10-07.md`. The editor/trend/drilldown scope described as pending in the initial main entry below is now implemented. No additional schema beyond `0032_admin_usage`, production migration, deployment or release work.
+2026-10-07 all-tabs continuation (WP8/WP9): separate canonical web pages now cover all current administrator tabs under a persistent protected layout. Extracted controls/handlers/page views preserve every specialized board editor, request processing, images, Excel rules, account/report/policy controls, logs/import review and dashboard commands. Web confirmations execute their callbacks. Added the protected KST daily dashboard with seven-day traffic and independent post/comment drilldown. Admin post routes reuse existing forms with admin navigation; old section/event links stay compatible. User-authorized provisional defaults/verification: [`ADMIN_PAGES_DECISIONS_2026-10-07.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/ADMIN_PAGES_DECISIONS_2026-10-07.md). The editor/trend/drilldown scope described as pending in the initial main entry below is now implemented. No additional schema beyond `0032_admin_usage`, production migration, deployment or release work.
 
 2026-10-07 banner refinement (WP8/WP9 P0): exposure bounds now use web calendar/minute-level time controls in KST, convert API UTC dates on edit and convert back on save, allow optional bounds, and block invalid/reversed intervals. The destination picker uses the existing protected published-post API with all-board filtering, search and 10-row pagination; direct links remain available. Banner list/editor now follow the main's white background, section dividers and typography. Image uploads/URLs, three device variants, preview, hide, sort, active toggle and draft persistence remain. No API route or DB schema change.
 
@@ -912,7 +912,7 @@ Definition of done:
 
 - 2026-09-17 WP5/WP9 image interaction follow-up: community/participation images now open a shared full-screen modal with pinch zoom, bounded pan, double tap, photo paging, and modal-only Back/Esc. Per the user's visual follow-ups, the bottom zoom/percentage controls and gesture hint are removed, and the image gains the full footer space. External opening is reserved for documents; notice images remain inert and guide representatives remain excluded. Local web and Android Expo Go evidence and packaged/iOS QA scope: [`IMAGE_VIEWER_2026-09-17.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/qa/IMAGE_VIEWER_2026-09-17.md).
 
-- 2026-09-15 WP5/WP9 representative-image follow-up (`Phase 5 QA` / P2): club/networking editors still mark the first image as list-only, but current detail renders every image after commits `95007d9`/`a8ff2d1` and no longer calls the representative-exclusion helper. Actual-source JSX probe confirms both affected guide slugs; existing helper tests pass 7/7 because they do not exercise screen wiring. Corrected APK 10 case 8 to image-order pass / representative-exclusion failure. Investigation only, no app/data changes: `docs/qa/PARTICIPATION_REPRESENTATIVE_IMAGE_2026-09-15.md`.
+- 2026-09-15 WP5/WP9 representative-image follow-up (`Phase 5 QA` / P2): club/networking editors still mark the first image as list-only, but current detail renders every image after commits `95007d9`/`a8ff2d1` and no longer calls the representative-exclusion helper. Actual-source JSX probe confirms both affected guide slugs; existing helper tests pass 7/7 because they do not exercise screen wiring. Corrected APK 10 case 8 to image-order pass / representative-exclusion failure. Investigation only, no app/data changes: [`PARTICIPATION_REPRESENTATIVE_IMAGE_2026-09-15.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/fcdc56c552e42d56ce87ab044557c9f6f1debd17/docs/qa/PARTICIPATION_REPRESENTATIVE_IMAGE_2026-09-15.md).
 
 - 2026-09-15 WP5/WP9 Android APK 10 verification requested by the user: built the current working tree, verified signature/manifest/16KB alignment/current bundle and installed SHA, and executed all 10 reported reproduction sequences on Pixel_7 / Android 16. Results: 9 passed, status-bar separation partially meets the request (opaque white instead of translucent). Gesture and three-button retained-Activity Back each pass 3 real launcher-resume cycles; comment keyboard dismissal, 30-line inside-body dragging/registration, calendar shape, gallery taps, SG_LLM order and recorded notice transitions pass. Added `Phase 5 QA` findings for clipped detail headers and low-contrast three-button system icons. Temporary post/comment deleted; no application source changes. Evidence/artifact and physical-device limits: [`APK_TEN_ISSUES_2026-09-15.md`](https://github.com/JinSan-RM/sogang_AISW_graduate_school/blob/85f6e8bf94b9d319804fc0e00a2c3f00aac706e3/docs/qa/APK_TEN_ISSUES_2026-09-15.md).
 
