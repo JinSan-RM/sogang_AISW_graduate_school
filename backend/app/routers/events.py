@@ -47,7 +47,7 @@ def _event_write_payload(payload: EventCreate | EventUpdate) -> dict:
 
 
 def _dispatch_for_date(db: Session, target_date: date) -> dict:
-    # 일정 알림은 당일(D-day)에만 보낸다. 공지 마감 알림은 보내지 않는다.
+    # 일정 알림은 당일(D-day)에 앱 알림함에만 생성한다.
     created = 0
     active_user_ids = db.scalars(select(User.id).where(User.is_active.is_(True))).all()
     window_start = _korea_date_boundary(target_date)
@@ -67,6 +67,7 @@ def _dispatch_for_date(db: Session, target_date: date) -> dict:
                 event_id=event.id,
                 setting_field="notify_event",
                 dedupe_key=f"event-reminder:{event.id}:D-day:{user_id}",
+                send_native_push=False,
             )
             if notification is not None:
                 created += 1

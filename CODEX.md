@@ -1,5 +1,9 @@
 # Codex Work Backlog
 
+2026-12-15 WP6/WP7: generate automatic and manual D-day schedule reminders
+only in the app inbox. Keep the member's schedule reminder preference and
+per-user deduplication.
+
 2026-12-09 WP8/WP9: paginate the administrator board-management views for
 mutual-aid requests, suggestions, and linked council activity notices.
 Apply status and notice filters before counting and selecting each page.
@@ -651,7 +655,7 @@ Scope:
 - Completed: event categories `academic`, `event`, `exam`, `council`, `external`, and `other`.
 - 2026-09-30 WP7 migration alignment: `events.notice_post_id` declares the index created by `0030_event_notice_link` in SQLAlchemy metadata, so Alembic's schema check does not propose dropping the production index.
 - Decided: recurring events are deferred to v1.1.
-- Completed: idempotent D-day/D-1 notifications are connected to the notification system.
+- Completed: idempotent D-day reminders are connected to the app inbox.
 
 Definition of done:
 
