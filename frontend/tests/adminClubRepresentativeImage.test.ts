@@ -48,7 +48,7 @@ test("the activity-certification board table displays the selectable account onl
       "react/jsx-runtime": jsxRuntime,
       react: { useEffect: () => {}, useState: (value: unknown) => [value, () => {}] },
       "react-native": { Pressable: "Pressable", View: "View", StyleSheet: { create: (styles: unknown) => styles } },
-      "@expo/vector-icons": { Ionicons: "Ionicons" }, "../AppTypography": { AppText: "Text" }, "../MediaImage": {},
+      "@expo/vector-icons": { Ionicons: "Ionicons" }, "../AppTypography": { AppText: "Text" },
       "@tanstack/react-query": { useQuery: () => ({ data: { data: [post] } }) },
       "expo-router": { useRouter: () => ({}) }, "../../services/api": {}, "../../stores/userStore": { useUserStore: () => 1 },
       "../../utils/noticeFeed": {}, "../../utils/adminBoardTree": { adminBoardTag: () => "활동 인증" },
@@ -57,6 +57,7 @@ test("the activity-certification board table displays the selectable account onl
       "./AdminWorkspace": { useAdminWorkspace: () => ({}) }, "./AdminTable": { default: "Table" },
       "./AdminBoardContentPanel": { AdminBoardContentQueryState: "ContentState" },
       "./AdminClubRepresentativeImageDialog": { adminBoardPostsTableQueryKey: [] },
+      "./AdminClubRepresentativeThumbnail": { default: "ClubThumbnail" },
     },
   );
   const table = (boardIds: number[] | null) => {
@@ -101,7 +102,10 @@ function dialogHarness(selectedFile?: File) {
       useEffect: (effect: () => void) => effect(),
     },
     "@tanstack/react-query": { useQueryClient: () => queryClient },
-    "react-native": { Image: host("Image"), Modal: host("Modal"), View: host("View"), StyleSheet: { create: (styles: unknown) => styles } },
+    "react-native": {
+      Image: host("Image"), Modal: host("Modal"), ScrollView: host("ScrollView"), View: host("View"),
+      StyleSheet: { create: (styles: unknown) => styles },
+    },
     "../AppTypography": { AppText: host("Text") },
     "../MediaImage": { default: host("MediaImage") },
     "./AdminControls": { ActionButton: host("ActionButton"), COLORS: {} },
@@ -126,6 +130,10 @@ function dialogHarness(selectedFile?: File) {
       "heic-to/csp": { heicTo: async () => new Blob(["preview jpeg"], { type: "image/jpeg" }) },
     }),
   });
+  const thumbnailModule = loadModule<{ default: (props: Element["props"]) => Element }>(
+    "../components/admin/AdminClubRepresentativeThumbnail.tsx", modules,
+  );
+  modules["./AdminClubRepresentativeThumbnail"] = thumbnailModule;
   const module = loadModule<{ default: (props: Record<string, unknown>) => ReactNode }>(
     "../components/admin/AdminClubRepresentativeImageDialog.tsx", modules,
   );
@@ -141,12 +149,43 @@ function dialogHarness(selectedFile?: File) {
   };
   const select = () => (button("이미지 선택").onPress as () => Promise<void>)();
   const preview = () => {
-    const element = find(render(), ({ type }) => type === "Image");
+    const element = find(render(), ({ props }) => props.accessibilityLabel === "새 대표 이미지 미리보기");
     assert.ok(element, "the selected local file is rendered by the preview");
     return element.props;
   };
-  return { queryClient, queryKey, render, button, select, preview, state, mediaWrites, postWrites };
+  const thumbnailFrame = () => {
+    const element = find(render(), ({ type }) => type === thumbnailModule.default);
+    assert.ok(element, "the selected local file has a list thumbnail frame");
+    return thumbnailModule.default(element.props);
+  };
+  const thumbnail = () => {
+    const element = find(thumbnailFrame(), ({ props }) => props.accessibilityLabel === "새 대표 이미지 목록 썸네일 미리보기");
+    assert.ok(element, "the selected local file is rendered by the list thumbnail preview");
+    return element.props;
+  };
+  const loadPreviews = () => {
+    (preview().onLoad as () => void)();
+    (thumbnail().onLoad as () => void)();
+  };
+  return { queryClient, queryKey, render, button, select, preview, thumbnail, thumbnailFrame, loadPreviews, state, mediaWrites, postWrites };
 }
+
+test("a new image shows a square cover thumbnail beside the full image before Save", async () => {
+  const dialog = dialogHarness();
+  await dialog.select();
+  const original = dialog.preview();
+  const thumbnail = dialog.thumbnail();
+  assert.equal(original.resizeMode, "contain");
+  assert.equal(thumbnail.resizeMode, "cover");
+  const frameStyles = dialog.thumbnailFrame().props.style as object[];
+  assert.equal(Object.assign({}, ...frameStyles).aspectRatio, 1);
+  assert.deepEqual(thumbnail.source, original.source);
+  (original.onLoad as () => void)();
+  assert.equal(dialog.button("저장").disabled, true);
+  (thumbnail.onLoad as () => void)();
+  assert.equal(dialog.button("저장").disabled, false);
+  assert.deepEqual(dialog.mediaWrites, []);
+});
 
 test("choosing and cancelling a club representative image leaves the current thumbnail and sends no mutation", async () => {
   const dialog = dialogHarness();
@@ -155,7 +194,7 @@ test("choosing and cancelling a club representative image leaves the current thu
   await dialog.select();
   assert.equal(dialog.button("저장").disabled, true);
   assert.deepEqual(dialog.preview().source, { uri: "file:///new.png" });
-  (dialog.preview().onLoad as () => void)();
+  dialog.loadPreviews();
   assert.equal(dialog.button("저장").disabled, false);
   (dialog.button("취소").onPress as () => void)();
   assert.equal(dialog.state.closed, 1);
@@ -167,7 +206,7 @@ test("choosing and cancelling a club representative image leaves the current thu
 test("only confirmed image saves upload and apply, and a failed apply leaves the current thumbnail during retry", async () => {
   const dialog = dialogHarness();
   await dialog.select();
-  (dialog.preview().onLoad as () => void)();
+  dialog.loadPreviews();
   dialog.state.postWriteFails = true;
   await (dialog.button("저장").onPress as () => Promise<void>)();
   assert.equal(dialog.state.closed, 0);
@@ -187,17 +226,17 @@ test("only confirmed image saves upload and apply, and a failed apply leaves the
 test("changing sessions during upload prevents representative image writes and cache changes", async () => {
   const dialog = dialogHarness();
   await dialog.select();
-  (dialog.preview().onLoad as () => void)();
+  dialog.loadPreviews();
   dialog.state.switchOnUpload = true;
   await (dialog.button("저장").onPress as () => Promise<void>)();
   assert.deepEqual(dialog.postWrites, []);
   assert.deepEqual(dialog.queryClient.getQueryData(dialog.queryKey), { status: "success", data: [current] });
 });
 
-test("a preview that fails to load cannot be saved and a newly selected file must load first", async () => {
+test("a thumbnail that fails to load cannot be saved and a newly selected file must load first", async () => {
   const dialog = dialogHarness();
   await dialog.select();
-  const failedPreview = dialog.preview();
+  const failedPreview = dialog.thumbnail();
   (failedPreview.onError as () => void)();
   assert.equal(dialog.button("저장").disabled, true);
   await (dialog.button("저장").onPress as () => Promise<void>)();
@@ -205,16 +244,17 @@ test("a preview that fails to load cannot be saved and a newly selected file mus
   assert.deepEqual(dialog.postWrites, []);
 
   await dialog.select();
+  (dialog.preview().onLoad as () => void)();
   (failedPreview.onLoad as () => void)();
   assert.equal(dialog.button("저장").disabled, true);
-  (dialog.preview().onLoad as () => void)();
+  (dialog.thumbnail().onLoad as () => void)();
   assert.equal(dialog.button("저장").disabled, false);
 });
 
 test("a committed image closes the dialog while related member queries still refresh", async () => {
   const dialog = dialogHarness();
   await dialog.select();
-  (dialog.preview().onLoad as () => void)();
+  dialog.loadPreviews();
   const refresh = Promise.withResolvers<void>();
   dialog.state.memberInvalidation = refresh.promise;
 
@@ -237,10 +277,11 @@ test("HEIC preview is converted locally and Save uploads the original selected f
   await dialog.select();
   const { uri } = dialog.preview().source as { uri: string };
   try {
+    assert.deepEqual(dialog.thumbnail().source, { uri });
     const preview = await fetch(uri);
     assert.equal(preview.headers.get("Content-Type"), "image/jpeg");
     assert.deepEqual(dialog.mediaWrites, []);
-    (dialog.preview().onLoad as () => void)();
+    dialog.loadPreviews();
     await (dialog.button("저장").onPress as () => Promise<void>)();
     assert.equal(dialog.mediaWrites[0], original);
     assert.deepEqual(dialog.postWrites, [[41, 8]]);

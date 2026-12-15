@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
-import { Image, Modal, StyleSheet, View } from "react-native";
+import { Image, Modal, ScrollView, StyleSheet, View } from "react-native";
 import { AppText as Text } from "../AppTypography";
 import MediaImage from "../MediaImage";
 import { invalidatePostMutationCaches, postMutationCacheTargets } from "../../hooks/usePosts";
@@ -10,6 +10,7 @@ import type { ApiSuccess, Board, MediaAsset, PostListItem } from "../../types";
 import { adminRepresentativeImagePreview } from "../../utils/adminRepresentativeImagePreview";
 import { assertUploadSize, inferDocumentContentType } from "../../utils/documentFiles";
 import { pickContentImage, uploadPickedFile } from "../../utils/mediaPicker";
+import AdminClubRepresentativeThumbnail from "./AdminClubRepresentativeThumbnail";
 import { ActionButton, COLORS } from "./AdminControls";
 
 export const adminBoardPostsTableQueryKey = ["admin-posts", "board-console"] as const;
@@ -21,12 +22,13 @@ type Props = {
   onClose: () => void;
 };
 
+type PreviewState = "loading" | "ready" | "failed";
 type Candidate = {
   version: number;
   file: NonNullable<Awaited<ReturnType<typeof pickContentImage>>>;
   uri: string;
   objectUrl?: string;
-  preview: "loading" | "ready" | "failed";
+  previews: { original: PreviewState; thumbnail: PreviewState };
 };
 
 export default function AdminClubRepresentativeImageDialog({ post, board, sessionGeneration, onClose }: Props) {
@@ -38,6 +40,8 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
   const inFlight = useRef<typeof operation>(null);
   const uploaded = useRef<MediaAsset | null>(null);
   const candidateVersion = useRef(0);
+  const previewReady = candidate?.previews.original === "ready" && candidate.previews.thumbnail === "ready";
+  const previewFailed = candidate?.previews.original === "failed" || candidate?.previews.thumbnail === "failed";
 
   useEffect(() => {
     mounted.current = true;
@@ -81,14 +85,15 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
         return;
       }
       const version = ++candidateVersion.current;
+      const previews = { original: "loading", thumbnail: "loading" } as const;
       if ("uri" in file) {
-        setCandidate({ version, file, uri: file.uri, preview: "loading" });
+        setCandidate({ version, file, uri: file.uri, previews });
       } else {
         const normalizedFile = file.type === type ? file : new File([file], file.name, { type, lastModified: file.lastModified });
         const preview = await adminRepresentativeImagePreview(normalizedFile);
         if (!mounted.current || !ownsSession()) return;
         const previewUrl = URL.createObjectURL(preview);
-        setCandidate({ version, file: normalizedFile, uri: previewUrl, objectUrl: previewUrl, preview: "loading" });
+        setCandidate({ version, file: normalizedFile, uri: previewUrl, objectUrl: previewUrl, previews });
       }
     } catch (failure) {
       if (mounted.current && ownsSession()) {
@@ -101,7 +106,7 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
   };
 
   const save = async () => {
-    if (candidate?.preview !== "ready" || !begin("saving")) return;
+    if (!candidate || !previewReady || !begin("saving")) return;
     const request = { sessionGeneration, skipAppErrorOverlay: true };
     try {
       const replacement = uploaded.current ?? await uploadPickedFile(candidate.file, undefined, false, request);
@@ -131,9 +136,9 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
     }
   };
 
-  const updatePreview = (version: number, preview: "ready" | "failed") => {
-    setCandidate((current) => current?.version === version && current.preview === "loading"
-      ? { ...current, preview } : current);
+  const updatePreview = (version: number, kind: keyof Candidate["previews"], state: "ready" | "failed") => {
+    setCandidate((current) => current?.version === version && current.previews[kind] === "loading"
+      ? { ...current, previews: { ...current.previews, [kind]: state } } : current);
   };
 
   const close = () => { if (inFlight.current !== "saving") onClose(); };
@@ -144,40 +149,51 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
     <Modal visible transparent animationType="fade" accessibilityLabel={heading} onRequestClose={close}>
       <View style={styles.overlay}>
         <View accessibilityViewIsModal style={styles.dialog}>
-          <View style={styles.heading}>
-            <Text accessibilityRole="header" style={styles.title}>{heading}</Text>
-            <Text style={styles.muted}>{post.title}</Text>
-          </View>
-          <View style={styles.previews}>
-            <View style={styles.previewColumn}>
-              <Text style={styles.label}>현재 대표 이미지</Text>
-              <View style={styles.preview}>
-                {hasCurrent ? (
-                  <MediaImage accessible accessibilityLabel="현재 대표 이미지" media={{ id: post.thumbnail_media_id, url: post.thumbnail_url }}
-                    resizeMode="contain" style={styles.image} />
-                ) : <Text style={styles.muted}>등록된 이미지 없음</Text>}
-              </View>
+          <ScrollView contentContainerStyle={styles.dialogContent}>
+            <View style={styles.heading}>
+              <Text accessibilityRole="header" style={styles.title}>{heading}</Text>
+              <Text style={styles.muted}>{post.title}</Text>
             </View>
-            <View style={styles.previewColumn}>
-              <Text style={styles.label}>새 이미지 미리보기</Text>
-              <View style={styles.preview}>
-                {!candidate ? <Text style={styles.muted}>선택한 이미지 없음</Text> : candidate.preview === "failed" ? (
-                  <Text accessibilityRole="alert" style={styles.error}>미리보기를 표시할 수 없습니다. 다른 이미지를 선택해 주세요.</Text>
-                ) : (
-                  <Image key={candidate.version} accessible accessibilityLabel="새 대표 이미지 미리보기" source={{ uri: candidate.uri }}
-                    resizeMode="contain" onLoad={() => updatePreview(candidate.version, "ready")}
-                    onError={() => updatePreview(candidate.version, "failed")} style={styles.image} />
-                )}
+            <View style={styles.previews}>
+              <View style={styles.previewColumn}>
+                <Text style={styles.label}>현재 대표 이미지</Text>
+                <View style={styles.preview}>
+                  {hasCurrent ? (
+                    <MediaImage accessible accessibilityLabel="현재 대표 이미지" media={{ id: post.thumbnail_media_id, url: post.thumbnail_url }}
+                      resizeMode="contain" style={styles.image} />
+                  ) : <Text style={styles.muted}>등록된 이미지 없음</Text>}
+                </View>
               </View>
-              {candidate ? <Text style={styles.muted} numberOfLines={1}>{candidate.file.name}</Text> : null}
+              <View style={styles.previewColumn}>
+                <Text style={styles.label}>새 이미지 원본 미리보기</Text>
+                <View style={styles.preview}>
+                  {!candidate ? <Text style={styles.muted}>선택한 이미지 없음</Text> : previewFailed ? (
+                    <Text accessibilityRole="alert" style={styles.error}>미리보기를 표시할 수 없습니다. 다른 이미지를 선택해 주세요.</Text>
+                  ) : (
+                    <Image key={candidate.version} accessible accessibilityLabel="새 대표 이미지 미리보기" source={{ uri: candidate.uri }}
+                      resizeMode="contain" onLoad={() => updatePreview(candidate.version, "original", "ready")}
+                      onError={() => updatePreview(candidate.version, "original", "failed")} style={styles.image} />
+                  )}
+                </View>
+                {candidate ? <Text style={styles.muted} numberOfLines={1}>{candidate.file.name}</Text> : null}
+              </View>
+              {candidate && !previewFailed ? (
+                <View style={styles.thumbnailColumn}>
+                  <Text style={styles.label}>목록 썸네일 미리보기</Text>
+                  <AdminClubRepresentativeThumbnail key={candidate.version} size={112}
+                    accessibilityLabel="새 대표 이미지 목록 썸네일 미리보기" source={{ uri: candidate.uri }}
+                    onLoad={() => updatePreview(candidate.version, "thumbnail", "ready")}
+                    onError={() => updatePreview(candidate.version, "thumbnail", "failed")} />
+                </View>
+              ) : null}
             </View>
-          </View>
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          <View style={styles.actions}>
-            <ActionButton label={operation === "picking" ? "이미지 확인 중" : "이미지 선택"} tone="outline" disabled={operation !== null} onPress={selectImage} />
-            <ActionButton label="취소" tone="outline" disabled={operation === "saving"} onPress={close} />
-            <ActionButton label={operation === "saving" ? "저장 중" : "저장"} disabled={candidate?.preview !== "ready" || operation !== null} onPress={save} />
-          </View>
+            {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
+            <View style={styles.actions}>
+              <ActionButton label={operation === "picking" ? "이미지 확인 중" : "이미지 선택"} tone="outline" disabled={operation !== null} onPress={selectImage} />
+              <ActionButton label="취소" tone="outline" disabled={operation === "saving"} onPress={close} />
+              <ActionButton label={operation === "saving" ? "저장 중" : "저장"} disabled={!previewReady || operation !== null} onPress={save} />
+            </View>
+          </ScrollView>
         </View>
       </View>
     </Modal>
@@ -186,13 +202,15 @@ export default function AdminClubRepresentativeImageDialog({ post, board, sessio
 
 const styles = StyleSheet.create({
   overlay: { flex: 1, justifyContent: "center", alignItems: "center", padding: 24, backgroundColor: "rgba(21,23,28,0.42)" },
-  dialog: { width: "100%", maxWidth: 528, padding: 24, borderRadius: 12, backgroundColor: COLORS.surface, gap: 18 },
+  dialog: { width: "100%", maxWidth: 528, maxHeight: "100%", borderRadius: 12, backgroundColor: COLORS.surface, overflow: "hidden" },
+  dialogContent: { padding: 24, gap: 18 },
   heading: { gap: 4 },
   title: { color: COLORS.text, fontSize: 20, fontWeight: "600" },
   muted: { color: COLORS.muted, fontSize: 13, lineHeight: 19 },
   label: { color: COLORS.text, fontSize: 13, fontWeight: "600" },
   previews: { flexDirection: "row", flexWrap: "wrap", gap: 12 },
   previewColumn: { flexGrow: 1, flexBasis: 155, minWidth: 0, gap: 7 },
+  thumbnailColumn: { flexBasis: 128, minWidth: 0, gap: 7 },
   preview: { height: 146, alignItems: "center", justifyContent: "center", paddingHorizontal: 8, overflow: "hidden",
     borderWidth: 1, borderColor: COLORS.border, borderRadius: 8, backgroundColor: COLORS.surfaceAlt },
   image: { width: "100%", height: "100%" },

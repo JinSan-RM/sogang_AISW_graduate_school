@@ -4,7 +4,6 @@ import { useQuery } from "@tanstack/react-query";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { AppText as Text } from "../AppTypography";
-import MediaImage from "../MediaImage";
 import type { Board, PostListItem } from "../../types";
 import { postApi } from "../../services/api";
 import { useUserStore } from "../../stores/userStore";
@@ -17,6 +16,7 @@ import { useAdminWorkspace } from "./AdminWorkspace";
 import AdminTable from "./AdminTable";
 import { AdminBoardContentQueryState } from "./AdminBoardContentPanel";
 import AdminClubRepresentativeImageDialog, { adminBoardPostsTableQueryKey } from "./AdminClubRepresentativeImageDialog";
+import AdminClubRepresentativeThumbnail from "./AdminClubRepresentativeThumbnail";
 
 export default function AdminBoardPostsTable({boards, boardIds, noticeCategory, onNoticeEdit}: {
   boards:Board[];boardIds:number[]|null;noticeCategory?:"academic"|"event"|"other";
@@ -86,12 +86,10 @@ export default function AdminBoardPostsTable({boards, boardIds, noticeCategory, 
       return {key:post.id,cells:[
         clubBoard ? (
           <View key="title" style={styles.clubRow}>
-            <View style={styles.thumbnail}>
-              {hasThumbnail ? (
-                <MediaImage accessible accessibilityLabel={`${post.title} 대표 이미지`}
-                  media={{ id: post.thumbnail_media_id, url: post.thumbnail_url }} resizeMode="cover" style={styles.thumbnailImage} />
-              ) : <Ionicons aria-hidden name="image-outline" size={20} color={COLORS.muted} />}
-            </View>
+            <AdminClubRepresentativeThumbnail accessibilityLabel={`${post.title} 대표 이미지`}
+              media={hasThumbnail ? { id: post.thumbnail_media_id, url: post.thumbnail_url } : undefined}>
+              {!hasThumbnail ? <Ionicons aria-hidden name="image-outline" size={20} color={COLORS.muted} /> : null}
+            </AdminClubRepresentativeThumbnail>
             {title}
           </View>
         ) : title,
@@ -129,9 +127,6 @@ export default function AdminBoardPostsTable({boards, boardIds, noticeCategory, 
 const styles = StyleSheet.create({
   clubRow: { flexDirection: "row", alignItems: "flex-start", gap: 12 },
   clubTitle: { flex: 1, minWidth: 0, gap: 4 },
-  thumbnail: { width: 56, height: 56, borderRadius: 6, borderWidth: 1, borderColor: COLORS.border,
-    backgroundColor: COLORS.surfaceAlt, overflow: "hidden", alignItems: "center", justifyContent: "center" },
-  thumbnailImage: { width: "100%", height: "100%" },
   imageAction: { alignSelf: "flex-start", minHeight: 32, justifyContent: "center", paddingVertical: 4, paddingHorizontal: 2 },
   imageActionLabel: { color: COLORS.primary700, fontSize: 13, fontWeight: "600" },
 });
